@@ -1,0 +1,12 @@
+# ISMN QC Review - shared server (phase 2). Works with podman and docker.
+#   podman build -t ismn-qc-review -f Containerfile .      (or: docker build ...)
+# Usually started through compose.yaml. Python standard library only: nothing to pip install.
+FROM docker.io/library/python:3.12-slim
+WORKDIR /app
+COPY server/app.py /app/server/app.py
+COPY web/index.html web/app.js /app/web/
+COPY web/vendor /app/web/vendor
+# web/data (built by build_json.py) and the state folder (annotations + users) are mounted, not copied
+ENV QC_WEB=/app/web QC_STATE=/state QC_PORT=8000
+EXPOSE 8000
+CMD ["python3", "/app/server/app.py", "serve"]

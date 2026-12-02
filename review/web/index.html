@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISMN QC Review</title>
+<style>
+:root {
+  --page: #f6f6f4; --surface: #ffffff; --ink: #1a1a1a; --ink-2: #55554f; --ink-3: #8a8a84;
+  --grid: #e6e6e2; --axis: #b9b9b3; --land: #f0efea; --accent: #2a78d6; --accent-soft: #e8f1fb;
+  --warn: #c98a00; --bad: #c0392b; --good: #2e7d32; --chip: #f0f0ec;
+}
+:root[data-theme="dark"] {
+  --page: #141413; --surface: #1d1d1b; --ink: #ecebe6; --ink-2: #b3b2ab; --ink-3: #7d7c76;
+  --grid: #2e2e2b; --axis: #55554f; --land: #262624; --accent: #5aa0ef; --accent-soft: #1f2f44;
+  --warn: #e0a520; --bad: #e0675a; --good: #5fb36a; --chip: #2a2a27;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+       font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px;
+         background: var(--surface); border-bottom: 1px solid var(--grid); }
+header h1 { font-size: 17px; margin: 0; }
+header .sub { color: var(--ink-2); font-size: 13px; }
+header .right { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--chip); color: var(--ink-2); white-space: nowrap; }
+.badge.local { background: #fff4d6; color: #7a5400; } .badge.shared { background: #eaf5ea; color: #2b6a2f; }
+:root[data-theme="dark"] .badge.local { background: #3a2e10; color: #f0c860; }
+:root[data-theme="dark"] .badge.shared { background: #1d3320; color: #8fd497; }
+button, select, input, textarea { font: inherit; color: var(--ink); }
+button { background: var(--surface); border: 1px solid var(--axis); border-radius: 7px; padding: 4px 11px; cursor: pointer; }
+button:hover { border-color: var(--ink-2); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { color: var(--bad); }
+input[type=text], input[type=password], input[type=date], select, textarea {
+  background: var(--surface); border: 1px solid var(--axis); border-radius: 7px; padding: 5px 8px; }
+main { display: grid; grid-template-columns: minmax(300px, 30%) 1fr; gap: 14px; padding: 14px 16px; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 10px 16px; } }
+.card { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 14px; min-width: 0; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+.muted { color: var(--ink-2); } .small { font-size: 12px; }
+#map { height: 330px; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); margin: 6px 0; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.qhead { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 12px 0 5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow: auto; }
+.chip { border: 1px solid var(--grid); background: var(--surface); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; cursor: pointer; }
+.chip.sel { background: var(--accent-soft); border-color: var(--accent); }
+.chip .n { color: var(--ink-3); margin-left: 4px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.depths label { margin-right: 12px; white-space: nowrap; }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 4px 12px; }
+.seg button.on { background: var(--accent-soft); color: var(--accent); }
+#ts { width: 100%; }
+.empty { padding: 60px 10px; text-align: center; color: var(--ink-3); }
+.evidence { font-size: 12.5px; color: var(--ink-2); margin: 4px 0 2px; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; margin-top: 8px; }
+.form label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 3px; }
+.form .wide { grid-column: 1 / -1; }
+.form input, .form select, .form textarea { width: 100%; }
+.form .conf label.opt { display: inline-flex; align-items: center; gap: 4px; margin: 4px 14px 0 0; font-size: 13px; color: var(--ink); }
+.form .conf input { width: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; }
+.tag { display: inline-block; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 600; color: #fff; }
+.hint { font-size: 12px; color: var(--ink-3); }
+.msg { font-size: 12.5px; margin-left: 8px; }
+.msg.err { color: var(--bad); } .msg.ok { color: var(--good); }
+dialog { border: 1px solid var(--grid); border-radius: 10px; background: var(--surface); color: var(--ink); max-width: 420px; }
+dialog::backdrop { background: rgba(0, 0, 0, .35); }
+</style>
+<script src="vendor/map_outlines.js"></script>
+<script src="vendor/plotly-geo-2.35.2.min.js"></script>
+<script src="data/stations.js"></script>
+<script src="data/seed.js"></script>
+</head>
+<body>
+<header>
+  <h1>ISMN QC Review</h1>
+  <span class="sub" id="hdr-sub"></span>
+  <div class="right">
+    <span class="badge" id="mode-badge">…</span>
+    <span id="who"></span>
+    <button id="btn-import" title="Add a decisions.csv (e.g. from another reviewer) to the annotations">Import decisions.csv</button>
+    <button id="btn-export" title="Download the annotations as decisions.csv for run_after_review.sh">Export decisions.csv</button>
+    <button id="btn-theme">Theme</button>
+    <input type="file" id="file-import" accept=".csv" hidden>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="left">
+    <h2>Stations</h2>
+    <input type="text" id="search" placeholder="Find a station, e.g. SCAN__Dexter" style="width:100%">
+    <div id="map"></div>
+    <div class="legend-row">
+      <span><span class="dot" style="background:#9a9a94"></span>No annotation</span>
+      <span><span class="dot" style="background:#2a78d6"></span>Annotated by you</span>
+      <span><span class="dot" style="background:#e8710a"></span>Disagreement</span>
+    </div>
+    <div class="row small">
+      <label>Network <select id="net-filter"><option value="">all</option></select></label>
+    </div>
+    <div id="queue"></div>
+  </section>
+
+  <section class="card" id="right">
+    <h2 id="st-title">Select a station</h2>
+    <div class="muted small" id="st-meta"></div>
+    <div id="controls" hidden>
+      <div class="row" style="margin-top:8px">
+        <div class="depths" id="depths"></div>
+        <div style="margin-left:auto" class="row">
+          <span class="small muted">Layout</span>
+          <div class="seg" id="layout-seg"><button data-v="sep" class="on">Separate</button><button data-v="ovl">Overlay</button></div>
+        </div>
+      </div>
+      <div class="row small" style="margin-top:6px">
+        <label><input type="checkbox" id="show-raw" checked> Raw, removed and filled days</label>
+        <label><input type="checkbox" id="show-algo" checked> Algorithm period and sensor changes</label>
+        <label><input type="checkbox" id="show-frozen" checked> <span style="background:rgba(31,119,180,.25);padding:0 6px;border-radius:3px">Frozen soil</span> (soil T ≤ 0 °C, shaded)</label>
+      </div>
+      <div class="row small" style="margin-top:4px">
+        <label><input type="checkbox" id="show-ann" checked> Show previous annotations</label>
+        <label><input type="checkbox" id="only-major"> Show majority only</label>
+        <label><input type="checkbox" id="only-dis"> Show disagreement only</label>
+      </div>
+      <div id="evidence" class="evidence"></div>
+    </div>
+    <div id="ts"><div class="empty">Choose a station on the map or in the list.</div></div>
+    <div class="hint" id="sel-hint" hidden>Span mode: drag across a chart to highlight a period (or type the dates). Point mode: click one day.</div>
+
+    <div id="ann-box" hidden>
+      <h2 style="margin-top:14px">Annotate</h2>
+      <div class="form">
+        <div><label>Apply to series</label><select id="f-depth"></select></div>
+        <div><label>Selection mode</label>
+          <div class="seg" id="mode-seg"><button data-v="span" class="on">Span</button><button data-v="point">Point</button></div></div>
+        <div><label id="l-start">Start date</label><input type="date" id="f-start"></div>
+        <div id="w-end"><label>End date</label><input type="date" id="f-end"></div>
+        <div><label>Flag</label><select id="f-flag"></select></div>
+        <div id="w-other" hidden><label>Other flag (free text)</label><input type="text" id="f-other"></div>
+        <div><label>Decision for the pipeline</label><select id="f-action"></select></div>
+        <div class="conf"><label style="display:block;color:var(--ink-2);font-size:12px">Confidence</label>
+          <label class="opt"><input type="radio" name="conf" value="high"> High</label>
+          <label class="opt"><input type="radio" name="conf" value="medium" checked> Medium</label>
+          <label class="opt"><input type="radio" name="conf" value="low"> Low</label></div>
+        <div class="wide"><label>Note (optional)</label><textarea id="f-note" rows="2"></textarea></div>
+        <div class="wide row">
+          <button class="primary" id="btn-save">Save annotation</button>
+          <button id="btn-clear">Clear</button>
+          <span class="msg" id="f-msg"></span>
+          <span class="hint" id="f-action-hint"></span>
+        </div>
+      </div>
+      <h2 style="margin-top:16px">Annotations on this station</h2>
+      <div id="ann-table"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg-login">
+  <form method="dialog" id="login-form">
+    <h2 style="margin-top:0">Sign in</h2>
+    <p class="small muted" id="login-text"></p>
+    <p><input type="text" id="login-name" placeholder="Your name or initials" style="width:100%"></p>
+    <p id="login-token-row" hidden><input type="password" id="login-token" placeholder="Access token" style="width:100%"></p>
+    <p class="msg err" id="login-msg"></p>
+    <p class="row"><button class="primary" value="ok">Continue</button></p>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

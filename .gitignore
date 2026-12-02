@@ -5,3 +5,7 @@ na_*/
 dashboard_cache/
 *.html
 __pycache__/
+review/web/data/
+review/server/state/
+review/state/
+!review/web/index.html

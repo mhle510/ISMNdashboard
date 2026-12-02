@@ -1,0 +1,16 @@
+# ISMN QC Review - shared server (phase 2)
+#   podman-compose up -d        (or: docker compose up -d)
+#   open http://<host>:8000
+# Users: podman-compose exec review python3 /app/server/app.py add-user HL --role admin
+services:
+  review:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: ismn-qc-review
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./web/data:/app/web/data:ro     # station files from build_json.py (read only)
+      - ./state:/state                  # annotations.sqlite + users.csv: BACK THIS FOLDER UP
+    restart: unless-stopped
