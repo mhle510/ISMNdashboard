@@ -352,9 +352,17 @@ function drawChart(resetRange) {
   const raw = css('--axis'), ink = css('--ink'), grid = css('--grid');
   const legendSeen = new Set();
   const lg = key => { const s = !legendSeen.has(key); legendSeen.add(key); return s; };
+  // soil moisture is physical only in 0-1 m3/m3: each panel runs from 0 to just above its highest valid value
+  const ok = v => v !== null && v >= 0 && v <= 1;
+  const pmax = Array(np).fill(0);
+  ds.forEach((d, k) => {
+    const p = ovl ? 0 : k;
+    for (const a of showRaw ? [d._fin, d._raw] : [d._fin]) for (const v of a) if (ok(v) && v > pmax[p]) pmax[p] = v;
+  });
+  const prange = pmax.map(m => [0, Math.min(1, Math.max(0.1, Math.ceil(m * 1.08 * 20) / 20))]);
   ds.forEach((d, k) => {
     const p = ovl ? 0 : k, ya = yname(p), col = ovl ? (DEPTH_COLORS[d.cm] || ink) : ink;
-    if (showRaw) traces.push({type: 'scatter', mode: 'lines', x: X, y: d._raw, yaxis: ya, name: ovl ? `Raw ${d.cm} cm` : 'Raw SM',
+    if (showRaw) traces.push({type: 'scatter', mode: 'lines', x: X, y: d._raw.map(v => ok(v) ? v : null), yaxis: ya, name: ovl ? `Raw ${d.cm} cm` : 'Raw SM',
       legendgroup: 'raw', showlegend: lg('raw' + (ovl ? d.cm : '')), line: {color: raw, width: 0.8}, opacity: ovl ? 0.5 : 1,
       hovertemplate: `%{x}<br>raw %{y:.3f}<extra>${d.cm} cm</extra>`});
     traces.push({type: 'scatter', mode: 'lines', x: X, y: d._fin, yaxis: ya, name: ovl ? `Final ${d.cm} cm` : 'Final SM',
@@ -362,11 +370,13 @@ function drawChart(resetRange) {
       hovertemplate: `%{x}<br>final %{y:.3f}<extra>${d.cm} cm</extra>`});
     if (showRaw) {
       for (const [c, m] of Object.entries(CAT)) {
-        const xs = [], ys = [];
-        for (let i = 0; i < d.cat.length; i++) if (d.cat[i] === c && d._raw[i] !== null) { xs.push(X[i]); ys.push(d._raw[i]); }
-        if (xs.length) traces.push({type: 'scatter', mode: 'markers', x: xs, y: ys, yaxis: ya, name: 'Removed: ' + m.name,
+        const xs = [], ys = [], real = [], [lo, hi] = prange[p];
+        for (let i = 0; i < d.cat.length; i++) if (d.cat[i] === c && d._raw[i] !== null) {
+          xs.push(X[i]); real.push(d._raw[i]); ys.push(Math.min(Math.max(d._raw[i], lo), hi));   // outside the axis: on its edge
+        }
+        if (xs.length) traces.push({type: 'scatter', mode: 'markers', x: xs, y: ys, customdata: real, cliponaxis: false, yaxis: ya, name: 'Removed: ' + m.name,
           legendgroup: 'c' + c, showlegend: lg('c' + c), marker: {color: m.col, size: m.sym === 'circle' ? 4 : 6, symbol: m.sym, line: {color: m.col, width: 1}},
-          hovertemplate: `%{x}<br>%{y:.3f}<extra>${m.name} · ${d.cm} cm</extra>`});
+          hovertemplate: `%{x}<br>%{customdata:.3f}<extra>${m.name} · ${d.cm} cm</extra>`});
       }
       const xs = [], ys = [];
       for (let i = 0; i < d.cat.length; i++) if (d.cat[i] === 'F') { xs.push(X[i]); ys.push(d._fin[i]); }
@@ -429,12 +439,12 @@ function drawChart(resetRange) {
   for (let p = 0; p < np; p++) {
     const top = 1 - p * (h + gap);
     layout['yaxis' + (p === 0 ? '' : p + 1)] = {domain: [top - h, top], title: {text: 'm³/m³', font: {size: 11}},
-      gridcolor: grid, zeroline: false, linecolor: raw, tickfont: {size: 11}, fixedrange: false};
+      gridcolor: grid, zeroline: false, linecolor: raw, tickfont: {size: 11}, range: prange[p], fixedrange: true};
   }
-  const old = $('ts').layout;
-  if (!resetRange && old && old.xaxis && old.xaxis.range) layout.xaxis.range = old.xaxis.range;
+  // the time zoom is kept by plotly while you work (uirevision); Reset axes and double-click go back to 2001-2025
+  layout.uirevision = resetRange ? 'r' + Date.now() : (($('ts')._fullLayout || {}).uirevision || 'keep');
   layout.legend.y = -40 / layout.height;
-  Plotly.react('ts', traces, layout, {displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'autoScale2d']});
+  Plotly.react('ts', traces, layout, {displaylogo: false, responsive: true, doubleClick: 'reset', modeBarButtonsToRemove: ['lasso2d', 'autoScale2d']});
   bindChart();
 }
 function addDays(d, n) { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
