@@ -863,6 +863,16 @@ async function drawSeries(id, force) {
   const color = ink;                    // final SM black, as in the review pages
   const stcol = css('--soilt') || '#a3245a', rawcol = css('--raw') || '#a8a8a4';
   const SM = d[0], RZ = d[1], RAW = d[2], ST = d[3], FL = d[4];
+  const showRaw = $('showraw').checked && FL;
+  // soil moisture is physical only in 0-1 m3/m3: the axes never go outside it
+  const ok = v => v !== null && v >= 0 && v <= 1;
+  const smRange = arrs => {
+    let m = 0;
+    for (const a of arrs) if (a) for (const v of a) if (ok(v) && v > m) m = v;
+    return [0, Math.min(1, Math.max(0.1, Math.ceil(m * 1.08 * 20) / 20))];
+  };
+  const surfR = smRange([SM, showRaw ? RAW : null]), rzR = smRange([RZ]);
+  const RAWV = RAW ? RAW.map(v => ok(v) ? v : null) : RAW;   // raw line inside 0-1 only
   const tr = (y, yax, name, c = color, w = 1.4, unit = 'm³/m³', fmt = '.3f', legend = true) => ({
     type: 'scatter', mode: 'lines', x: dates, y, name, xaxis: 'x', yaxis: yax,
     line: {color: c, width: w}, connectgaps: false, showlegend: legend,
@@ -878,13 +888,16 @@ async function drawSeries(id, force) {
     return {type: 'scatter', mode: 'markers', x: xs, y: ys, xaxis: 'x', yaxis: yax, hoverinfo: 'skip',
             marker: {color, size: 4}, showlegend: false};
   };
+  // removed days at their raw value; values outside the axis sit on its edge, hover gives the real value
   const pts = (cat, y, name, c, sym, size) => {
-    const xs = [], ys = [];
-    for (let i = 0; i < FL.length; i++) if (FL[i] === cat && y[i] !== null) { xs.push(dates[i]); ys.push(y[i]); }
-    return xs.length ? {type: 'scatter', mode: 'markers', x: xs, y: ys, name: `${name}: ${xs.length.toLocaleString()} days`,
-      xaxis: 'x', yaxis: 'y', showlegend: true,
+    const xs = [], ys = [], real = [];
+    for (let i = 0; i < FL.length; i++) if (FL[i] === cat && y[i] !== null) {
+      xs.push(dates[i]); real.push(y[i]); ys.push(Math.min(Math.max(y[i], surfR[0]), surfR[1]));
+    }
+    return xs.length ? {type: 'scatter', mode: 'markers', x: xs, y: ys, customdata: real, name: `${name}: ${xs.length.toLocaleString()} days`,
+      xaxis: 'x', yaxis: 'y', showlegend: true, cliponaxis: false,
       marker: {color: c, symbol: sym, size, line: {color: c, width: sym.startsWith('x') ? 1.5 : 0}},
-      hovertemplate: `%{y:.3f} m³/m³<extra>${name}</extra>`} : null;
+      hovertemplate: `%{customdata:.3f} m³/m³<extra>${name}</extra>`} : null;
   };
   // soil T axis: 1st-99th percentile of the record, padded; 0 °C always visible
   const sv = (ST || []).filter(v => v !== null).sort((a, b) => a - b);
@@ -896,7 +909,6 @@ async function drawSeries(id, force) {
   const ax = extra => Object.assign({gridcolor: grid, linecolor: axis, zeroline: false,
     tickfont: {color: ink2, size: 11}}, extra);
   const head = v => VNAME[v] + (s.st[v] ? '' : ' · no data');
-  const showRaw = $('showraw').checked && FL;
   const has = y => y && y.some(v => v !== null);
   // a thin line at every 1 January
   const y0 = +P.start.slice(0, 4), y1 = +P.end.slice(0, 4), shapes = [];
@@ -917,30 +929,29 @@ async function drawSeries(id, force) {
                  buttons: [{count: 1, label: '1y', step: 'year', stepmode: 'backward'},
                            {count: 5, label: '5y', step: 'year', stepmode: 'backward'},
                            {step: 'all', label: 'All'}]}}),
-    yaxis: ax({domain: [0.42, 1], title: {text: 'SM (m³/m³)', font: {color: ink2, size: 12}}}),
-    yaxis3: ax({overlaying: 'y', side: 'right', anchor: 'x', showgrid: false, range: stR,
+    yaxis: ax({domain: [0.42, 1], range: surfR, fixedrange: true, title: {text: 'SM (m³/m³)', font: {color: ink2, size: 12}}}),
+    yaxis3: ax({overlaying: 'y', side: 'right', anchor: 'x', showgrid: false, range: stR, fixedrange: true,
                 title: {text: 'Soil T (°C)', font: {color: stcol, size: 12}}, tickfont: {color: stcol, size: 11},
                 zeroline: false}),
-    yaxis2: ax({domain: [0, 0.30], range: s.st.rootzone ? undefined : [0, 0.6], title: {text: 'SM (m³/m³)', font: {color: ink2, size: 12}}}),
+    yaxis2: ax({domain: [0, 0.30], range: rzR, fixedrange: true, title: {text: 'SM (m³/m³)', font: {color: ink2, size: 12}}}),
     annotations: [
       {text: head('surface') + ` · ${SMLAB} and soil T (5 cm)` + per, x: 0, xref: 'paper', y: 1.0, yref: 'paper', yanchor: 'bottom', xanchor: 'left', showarrow: false, font: {size: 12, color: ink}},
       {text: head('rootzone') + (s.st.rootzone ? ` · ${SMLAB}` : ' (needs 5|10, 20|10|15 and 50|30|20 cm)'), x: 0, xref: 'paper', y: 0.30, yref: 'paper', yanchor: 'bottom', xanchor: 'left', showarrow: false, font: {size: 12, color: ink}},
     ],
   };
   if ($('ts').querySelector('.empty')) $('ts').innerHTML = '';
-  // keep the user's zoom when moving between stations
-  const lay = $('ts').layout;
-  if (lay && lay.xaxis && lay.xaxis.range && !force) layout.xaxis.range = lay.xaxis.range;
+  // the time zoom is kept between stations by plotly (uirevision); Reset axes and double-click go back to 2001-2025
+  layout.uirevision = force ? 'r' + Date.now() : 'keep';
   const traces = [];
   if (has(ST)) traces.push(Object.assign(tr(ST, 'y3', 'Soil T 5 cm', stcol, 0.7, '°C', '.1f'), {opacity: 0.45}));
-  if (showRaw && has(RAW)) traces.push(tr(RAW, 'y', 'Raw SM', rawcol, 0.9));
+  if (showRaw && has(RAWV)) traces.push(tr(RAWV, 'y', 'Raw SM', rawcol, 0.9));
   traces.push(tr(SM, 'y', 'Final SM'), iso(SM, 'y'));
   if (showRaw) {
     for (const [c, name, col, sym] of CATS) { const t = pts(c, RAW, 'Removed: ' + name, col, sym, sym.startsWith('x') ? 7 : 5); if (t) traces.push(t); }
     const t = pts(FILLED, SM, 'Gap-filled', '#17becf', 'triangle-up', 7); if (t) traces.push(t);
   }
   traces.push(tr(RZ, 'y2', 'Root-zone SM', color, 1.4, 'm³/m³', '.3f', false), iso(RZ, 'y2'));
-  Plotly.react('ts', traces, layout, {displaylogo: false, responsive: true});
+  Plotly.react('ts', traces, layout, {displaylogo: false, responsive: true, doubleClick: 'reset'});
   drawStats(s);
 }
 
